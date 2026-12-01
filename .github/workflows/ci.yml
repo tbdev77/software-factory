@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-core:
+    name: Python Lint & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install factory-core
+        run: pip install -e "./factory-core[dev]"
+      - name: Ruff lint
+        run: ruff check --config factory-core/pyproject.toml factory-core/src factory-core/tests dashboard/api runtimes
+      - name: Pytest suite (unit, guardrails, API & E2E sandbox loop)
+        run: pytest -v factory-core/tests
+
+  dashboard-web:
+    name: Mission Control Web Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/web/package-lock.json
+      - name: Install dependencies
+        run: npm --prefix dashboard/web ci
+      - name: TypeScript check & Vite build
+        run: npm --prefix dashboard/web run build

@@ -1,0 +1,36 @@
+# Azure Pipelines: Deploy target app + companion Software Factory Agent via Terraform
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  TF_WORKING_DIR: terraform/examples/azure-demo
+
+stages:
+  - stage: TestAndValidate
+    jobs:
+      - job: Validate
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.12"
+          - script: |
+              pip install -e ./factory-core[dev]
+              pytest -q factory-core/tests
+            displayName: Run Software Factory unit & contract tests
+
+  - stage: DeployAppAndAgent
+    dependsOn: TestAndValidate
+    jobs:
+      - job: TerraformApply
+        steps:
+          - script: |
+              cd $(TF_WORKING_DIR)
+              terraform init
+              terraform plan -out=tfplan
+              terraform apply -auto-approve tfplan
+            displayName: Provision application & companion AI Monitor Agent

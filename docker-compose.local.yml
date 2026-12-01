@@ -1,0 +1,38 @@
+services:
+  mission-control-api:
+    image: python:3.12-slim
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    ports:
+      - "8088:8088"
+    environment:
+      FACTORY_ENVIRONMENT: local
+      FACTORY_LLM__TRIAGE_PROVIDER: ${FACTORY_LLM__TRIAGE_PROVIDER:-mock}
+      FACTORY_LLM__ENGINEER_PROVIDER: ${FACTORY_LLM__ENGINEER_PROVIDER:-mock}
+      FACTORY_LLM__LOCAL_BASE_URL: http://ollama:11434/v1
+    command: >
+      sh -c "apt-get update && apt-get install -y --no-install-recommends git &&
+             pip install -e ./factory-core[dev] &&
+             PYTHONPATH=/workspace uvicorn dashboard.api.app:app --host 0.0.0.0 --port 8088"
+
+  mission-control-web:
+    image: node:22-alpine
+    working_dir: /workspace/dashboard/web
+    volumes:
+      - .:/workspace
+    ports:
+      - "5188:5188"
+    environment:
+      VITE_API_URL: http://mission-control-api:8088
+      WEB_PORT: "5188"
+    depends_on:
+      - mission-control-api
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5188"
+
+  # Optional local LLM runtime (uncomment or run with `--profile local-llm`)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"

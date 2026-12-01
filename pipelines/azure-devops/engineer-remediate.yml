@@ -1,0 +1,47 @@
+# Azure Pipelines: Ephemeral Engineer Agent triggered by ADO Service Hook on new Story/Bug
+trigger: none
+
+parameters:
+  - name: workItemId
+    type: string
+  - name: projectId
+    type: string
+    default: orders-api
+  - name: title
+    type: string
+  - name: description
+    type: string
+    default: ""
+  - name: engineerProvider
+    type: string
+    default: claude # claude | codex | foundry | bedrock | local
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    persistCredentials: true
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+  - script: |
+      pip install -e ./factory-core
+      python runtimes/engineer-runner/entrypoint.py \
+        --repo-path "$(Build.SourcesDirectory)" \
+        --project-id "${{ parameters.projectId }}" \
+        --work-item-id "${{ parameters.workItemId }}" \
+        --title "${{ parameters.title }}" \
+        --description "${{ parameters.description }}"
+    displayName: Run Autonomous Engineer Agent & Open PR
+    env:
+      FACTORY_PLATFORM__PLATFORM: ado
+      FACTORY_PLATFORM__ADO_ORG_URL: $(ADO_ORG_URL)
+      FACTORY_PLATFORM__ADO_PROJECT: $(ADO_PROJECT)
+      FACTORY_PLATFORM__ADO_REPO_ID: $(ADO_REPO_ID)
+      FACTORY_PLATFORM__ADO_PAT: $(ADO_PAT)
+      FACTORY_LLM__ENGINEER_PROVIDER: ${{ parameters.engineerProvider }}
+      FACTORY_LLM__ANTHROPIC_API_KEY: $(ANTHROPIC_API_KEY)
+      FACTORY_LLM__OPENAI_API_KEY: $(OPENAI_API_KEY)
+      FACTORY_LLM__FOUNDRY_API_KEY: $(FOUNDRY_API_KEY)
+      FACTORY_LLM__FOUNDRY_ENDPOINT: $(FOUNDRY_ENDPOINT)

@@ -1,0 +1,43 @@
+# GitLab CI/CD: Test, Deploy App + Companion Monitor Agent (Terraform), & Autonomous Remediation
+stages:
+  - test
+  - deploy
+  - remediate
+
+test_factory:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -e ./factory-core[dev]
+    - pytest -q factory-core/tests
+
+deploy_app_and_agent:
+  stage: deploy
+  image: hashicorp/terraform:1.8
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - cd terraform/examples/aws-demo
+    - terraform init
+    - terraform validate
+    - terraform plan -out=tfplan
+    - terraform apply -auto-approve tfplan
+
+autonomous_engineer:
+  stage: remediate
+  image: python:3.12-slim
+  rules:
+    - if: '$FACTORY_TRIGGER == "issue_remediate"'
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git
+    - pip install -e ./factory-core
+    - |
+      python runtimes/engineer-runner/entrypoint.py \
+        --repo-path "$CI_PROJECT_DIR" \
+        --project-id "${FACTORY_PROJECT_ID:-orders-api}" \
+        --work-item-id "$FACTORY_WORK_ITEM_ID" \
+        --title "$FACTORY_WORK_ITEM_TITLE" \
+        --description "${FACTORY_WORK_ITEM_DESCRIPTION:-}"
+  variables:
+    FACTORY_PLATFORM__PLATFORM: "gitlab"
+    FACTORY_LLM__ENGINEER_PROVIDER: "${FACTORY_LLM_PROVIDER:-claude}"
